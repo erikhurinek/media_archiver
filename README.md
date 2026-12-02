@@ -1,6 +1,6 @@
 # Video and Image Archive Tool
 
-A command-line tool for recursively compressing (re-encoding) videos and images.
+A command-line tool for recursively compressing (re-encoding) videos and images, preserving directory structure.
 
 ## Dependencies
 The following tools must be installed and available via the system's PATH.
@@ -12,13 +12,14 @@ The following tools must be installed and available via the system's PATH.
 ## Example Usage
 Consider the example directory structure:
 ```
-media_archiver
+media_archiver/
 ├── input_dir/                     # Input media directory
 │   ├── image0.jpg                 # A JPEG image
 │   ├── image1.png                 # A PNG image
 │   ├── image2.avif                # An AVIF image
-│   ├── originally_h264_video.mp4  # An MP4 encoded with h264
-│   └── originally_av1_video.mp4   # An MP4 encoded with AV1
+│   ├── not_media.txt              # Non-media file to be ignored
+│   ├── originally_h264_video.mkv  # An MP4 file encoded with H264
+│   └── originally_av1_video.mp4   # An MP4 file encoded with AV1
 └── archive.py                     # This script
 ```
 With the following command inside a [virtual environment](https://docs.python.org/3/library/venv.html),
@@ -27,7 +28,7 @@ uv run archive.py input_dir output_dir
 ```
 The result will look like this:
 ```
-media_archiver
+media_archiver/
 ├── input_dir/                     # Original input directory
 ├── output_dir/                    # New output has been created
 │   ├── image0.jxl                 # JPEG converted to JPEG-XL
@@ -102,9 +103,58 @@ The number of workers is limited to the number of cores on the system.
 When available, hardware acceleration should noticeably speed up processing, and can be controlled with `--accel`.
 Remember to check `error.log` for support issues.
 
-## Trimming Black Frames
+### Trimming Black Frames
 The application will detect and remove black frames from the start and end of the video when the `--trimblack` flag is provided.
 If an AV1 video is detected to have black frames, it will be re-encoded to H265, which can increase the file size.
+
+### Non-media Files
+Any files that are not videos or images will be ignored and logged in `error.log`.
+The application will attempt to re-encode files with the following extensions:
+
+<center>
+<table align="center">
+<tr>
+<th colspan="12">Images</th>
+</tr>
+<tr>
+<td>.jpg</td>
+<td>.jpeg</td>
+<td>.png</td>
+<td>.gif</td>
+<td>.bmp</td>
+<td>.tiff</td>
+<td>.tif</td>
+<td>.webp</td>
+<td>.heic</td>
+<td>.heif</td>
+<td>.avif</td>
+<td>.jxl</td>
+</tr>
+</table>
+</center>
+
+<center>
+<table>
+<tr>
+<th colspan="12">Videos</th>
+</tr>
+<tr>
+<td>.mp4</td>
+<td>.mkv</td>
+<td>.avi</td>
+<td>.mov</td>
+<td>.wmv</td>
+<td>.flv</td>
+<td>.webm</td>
+<td>.m4v</td>
+<td>.mpg</td>
+<td>.mpeg</td>
+<td>.ts</td>
+<td>.m2ts</td>
+</tr>
+</table>
+</center>
+
 
 ### Logs
 The script will also produce three log files in the current working directory. 
