@@ -59,8 +59,8 @@ def process_image(src: Path, dst: Path, stats: Stats) -> None:
         return
 
     dst.parent.mkdir(parents=True, exist_ok=True)
-    dst = dst.with_suffix(f".{fmt}") if fmt != "jxl" else dst
     if fmt in Config.data().passthrough_image_formats:
+        dst = dst.with_name(f"{dst.name}.{fmt}")
         try:
             copy2(src, dst)
             Logger.log("%s -> %s [COPIED] [IMAGE]", src, dst)
@@ -84,7 +84,7 @@ def process_file(src: Path, input_root: Path, output_root: Path,
                  counter: FileIdCounter | None, hw: HWAccel, trim_black: bool,
                  stats: Stats) -> None:
     """Process a single video or image file."""
-    ext = src.suffix.lower()
+    ext = src.suffix.lower().lstrip(".")
     config = Config.data()
     is_video = ext in config.video_extensions
     is_image = ext in config.image_extensions

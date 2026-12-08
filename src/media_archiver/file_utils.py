@@ -84,10 +84,13 @@ class FileIdCounter:
 
 
 def mirror_path(src: Path, input_base: Path, output_base: Path, new_stem: str,
-                new_suffix: str) -> Path:
-    """Return a mirrored path in the output directory with a new stem and suffix."""
+                new_extension: str) -> Path:
+    """Return a mirrored path in the output directory with a new stem and extension.
+
+    The period in the new_extension should not be included.
+    """
     relative_path = src.relative_to(input_base)
-    return output_base / relative_path.parent / f"{new_stem}{new_suffix}"
+    return output_base / relative_path.parent / f"{new_stem}.{new_extension}"
 
 
 def collect_files(base_dir: Path) -> list[Path]:

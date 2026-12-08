@@ -1,9 +1,9 @@
 import threading
 from collections import Counter
-from enum import Enum
+from enum import StrEnum
 
 
-class MediaType(Enum):
+class MediaType(StrEnum):
     """Media categories for stat counting."""
 
     VIDEO="video"
@@ -11,7 +11,7 @@ class MediaType(Enum):
     OTHER="other"
 
 
-class OutcomeType(Enum):
+class OutcomeType(StrEnum):
     """Outcome categories for stat counting."""
 
     COMPRESS="compressed"
@@ -38,15 +38,15 @@ class Stats:
             counts = dict(self._counts)
 
         lines = []
-        for media in ("video", "image"):
+        for media in (MediaType.VIDEO, MediaType.IMAGE):
             compressed = counts.get((media, "compressed"), 0)
-            copied = counts.get((media, "copy"), 0)
-            errors = counts.get((media, "error"), 0)
+            copied = counts.get((media, OutcomeType.COPY), 0)
+            errors = counts.get((media, OutcomeType.ERROR), 0)
             lines.append(
                 f"  {media.capitalize():<5} - compressed: {compressed}, "
                 f"copied: {copied}, errors: {errors}",
             )
-        skipped = counts.get(("other", "skipped"), 0)
+        skipped = counts.get((MediaType.OTHER, OutcomeType.ERROR), 0)
         if skipped:
             lines.append(f"  Skipped (unrecognised): {skipped}")
         return lines
