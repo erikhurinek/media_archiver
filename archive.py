@@ -1,28 +1,3 @@
-#!/usr/bin/env python3
-"""
-archive.py - Recursively archive image and video media in a directory.
-    Compresses videos to H265 + OPUS in MKV, and images to JPEG-XL.
-    The following stream formats will not be re-encoded:
-        Video:  H265, AV1
-        Audio:  Opus
-        Images: JPEG-XL, AVIF
-    Other stream formats will be re-encoded appropriately.
-    Metadata is preserved where possible. All videos are remuxed to MKV. AVIF
-    images will not be modified, only copied to the output directory.
-    If during compression the output file already exists, the file will be
-    skipped and logged as an error.
-
-Required system binaries, must be in PATH:
-    ffmpeg, ffprobe - video/audio inspection and encoding
-    cjxl            - JPEG-XL image encoding, from libjxl
-    exiftool        - metadata copy for non-JPEG image sources
-
-Logs are written to the current working directory:
-    success.log  - "<input> -> <output> [COMPRESSED|COPY] [VIDEO|IMAGE]"
-    error.log    - error messages with the relevant input path
-    compress.log - verbose ffmpeg/ffprobe/cjxl output
-"""
-
 import argparse
 import itertools
 import json
@@ -427,10 +402,9 @@ def process_file(
     stem = format_id(counter.next(), id_format) if counter is not None else src.stem
     media = "video" if is_video else "image"
 
-    if is_video:
-        dst = mirror_path(src, input_root, output_root, stem, ".mkv")
-    else:
-        dst = mirror_path(src, input_root, output_root, stem, ".jxl")
+    extension = ".mkv" if is_video else ".jxl"
+
+    dst = mirror_path(src, input_root, output_root, stem, extension)
 
     if dst.exists():
         error_log.warning(f"[exists] output already exists, skipping: {dst}")
@@ -472,35 +446,34 @@ def process_file(
             else:
                 error_log.warning(f"[encode failed] {src}")
                 stats.increment("video", "error")
-        return
-
-    # Image
-    fmt = detect_image_format(src)
-    if fmt == "unknown":
-        error_log.warning(f"[probe failed] unrecognised image format: {src}")
-        stats.increment("image", "error")
-        return
-
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if fmt in PASSTHROUGH_IMAGE_FORMATS:
-        try:
-            shutil.copy2(src, dst if fmt == "jxl" else dst.with_suffix(f".{fmt}"))
-            actual_dst = dst if fmt == "jxl" else dst.with_suffix(f".{fmt}")
-            success_log.info(f"{src} -> {actual_dst} [COPY] [IMAGE]")
-            stats.increment("image", "copy")
-        except OSError as exc:
-            error_log.warning(f"[copy failed] {src}: {exc}")
-            stats.increment("image", "error")
     else:
-        ok = encode_image(src, dst, fmt, compress_log)
-        if ok:
-            if fmt != "jpeg" and not copy_metadata(src, dst, compress_log):
-                error_log.warning(f"[metadata] exiftool copy failed: {src}")
-            success_log.info(f"{src} -> {dst} [COMPRESSED] [IMAGE]")
-            stats.increment("image", "compressed")
-        else:
-            error_log.warning(f"[encode failed] {src}")
+        # Image
+        fmt = detect_image_format(src)
+        if fmt == "unknown":
+            error_log.warning(f"[probe failed] unrecognised image format: {src}")
             stats.increment("image", "error")
+            return
+
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if fmt in PASSTHROUGH_IMAGE_FORMATS:
+            try:
+                shutil.copy2(src, dst if fmt == "jxl" else dst.with_suffix(f".{fmt}"))
+                actual_dst = dst if fmt == "jxl" else dst.with_suffix(f".{fmt}")
+                success_log.info(f"{src} -> {actual_dst} [COPY] [IMAGE]")
+                stats.increment("image", "copy")
+            except OSError as exc:
+                error_log.warning(f"[copy failed] {src}: {exc}")
+                stats.increment("image", "error")
+        else:
+            ok = encode_image(src, dst, fmt, compress_log)
+            if ok:
+                if fmt != "jpeg" and not copy_metadata(src, dst, compress_log):
+                    error_log.warning(f"[metadata] exiftool copy failed: {src}")
+                success_log.info(f"{src} -> {dst} [COMPRESSED] [IMAGE]")
+                stats.increment("image", "compressed")
+            else:
+                error_log.warning(f"[encode failed] {src}")
+                stats.increment("image", "error")
 
 
 # File traversal
