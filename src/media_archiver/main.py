@@ -38,7 +38,7 @@ def resolve_config() -> ConfigData:
     """
     data = Config.data()
 
-    if not Config.config_file_exists():
+    if not Config.config_path().exists():
         path = Config._write_default()
         msg = f"Configuration file not found. Default written to {path}"
         Logger.error(msg)

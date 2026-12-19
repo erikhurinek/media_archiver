@@ -69,16 +69,7 @@ class Config:
         """Return the path to the configuration file."""
         if env_path := os.environ.get("MEDIA_ARCHIVER_CONFIG"):
             return Path(env_path).expanduser()
-        if sys.platform == "win32":
-            base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-        else:
-            base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-        return base / "media_archiver" / CONFIG_FILE_NAME
-
-    @staticmethod
-    def config_file_exists() -> bool:
-        """Check if the configuration file exists."""
-        return Config.config_path().is_file()
+        return Config.root() / CONFIG_FILE_NAME
 
     @staticmethod
     def _write_default() -> Path:
@@ -95,6 +86,9 @@ class Config:
         """Return the root directory of the application."""
         if "PROJECT_ROOT" in os.environ:
             return Path(os.environ["PROJECT_ROOT"]).resolve()
+
+        if getattr(sys, "frozen", False):
+            return Path(sys.executable).resolve().parent
 
         current = Path(__file__).resolve().parent
         for parent in (current, *current.parents):
