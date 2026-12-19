@@ -26,28 +26,10 @@ jobs:
             "$GITHUB_REF_NAME" "${GITHUB_SHA::7}" \
             > src/media_archiver/_version.py
 
-      - name: Pre-build state
-        shell: bash
-        run: |
-          git ls-files | grep -E '^(build|dist)/|\.spec$' || echo "none tracked"
-          ls -la --time-style=full-iso build dist 2>&1 || true
-
       - name: Build
         run: |
-          uv run pyinstaller --onedir --name archive archive.py
+          uv run pyinstaller --onedir --name archive main.py
           tar -czf archive-linux-x86_64.tar.gz -C dist archive
-
-      - name: Diagnose
-        shell: bash
-        run: |
-          git rev-parse HEAD
-          echo "SHA: $GITHUB_SHA"
-          cat src/media_archiver/_version.py
-          uv run python -c "import media_archiver, sys; print(media_archiver.__file__)"
-          uv pip show media_archiver || true
-          find dist/archive -path '*media_archiver*' | head
-          ls -la
-          ls -la src/media_archiver
 
       - uses: actions/upload-artifact@v4
         with:
@@ -75,7 +57,7 @@ jobs:
 
       - name: Build
         run: |
-          uv run pyinstaller --onedir --name archive archive.py
+          uv run pyinstaller --onedir --name archive main.py
           Compress-Archive -Path dist\archive -DestinationPath archive-windows-x86_64.zip
 
       - uses: actions/upload-artifact@v4
