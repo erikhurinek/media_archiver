@@ -1,3 +1,4 @@
+CONFIG_DEFAULT = """
 [[hwaccel]]
 name = "none"
 decode_flags = []
@@ -39,3 +40,4 @@ log_dir = "logs"
 log_success = "success.log"
 log_error = "error.log"
 log_debug = "debug.log"
+"""

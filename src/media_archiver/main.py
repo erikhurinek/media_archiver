@@ -5,7 +5,7 @@ from pathlib import Path
 from queue import Queue
 from shutil import which
 
-from src.media_archiver.config import Config
+from src.media_archiver.config import Config, ConfigData
 from src.media_archiver.counters import MediaType, OutcomeType, Stats
 from src.media_archiver.file_utils import (
     FILE_ID_FORMAT_DEFAULT,
@@ -29,6 +29,25 @@ def check_required_binaries() -> None:
     if missing:
         msg = f"Missing required binaries: {', '.join(missing)}"
         raise RuntimeError(msg)
+
+def resolve_config() -> ConfigData:
+    """Return the configuration data.
+
+    Warns the user if a default file was created.
+    Otherwise informs them of the location.
+    """
+    data = Config.data()
+
+    if not Config.config_file_exists():
+        path = Config._write_default()
+        msg = f"Configuration file not found. Default written to {path}"
+        Logger.error(msg)
+        Logger.stdout(msg)
+
+    path = Config.config_path()
+    Logger.stdout("Using configuration file at %s", path)
+
+    return data
 
 
 def resolve_file_id_counter() -> FileIdCounter | None:
@@ -95,7 +114,7 @@ def main() -> None:  # noqa: C901, ignore too complex
     multiprocessing.freeze_support()
 
     # Resolve arguments and config
-    data = Config.data()
+    data = resolve_config()
 
     input_dir = data.input_dir
     output_dir = data.output_dir

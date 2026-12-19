@@ -1,12 +1,19 @@
 import argparse
 import os
+import sys
 import tomllib
 from functools import cache
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from media_archiver.config_default import CONFIG_DEFAULT
 from media_archiver.file_utils import FileIdFormat
+
+try:
+    from media_archiver._version import __commit__, __version__
+except ImportError:
+    __version__, __commit__ = "dev", "unknown"
 
 CONFIG_FILE_NAME = "config.toml"
 
@@ -58,6 +65,31 @@ class Config:
     """Handles application configuration and constants."""
 
     @staticmethod
+    def config_path() -> Path:
+        """Return the path to the configuration file."""
+        if env_path := os.environ.get("MEDIA_ARCHIVER_CONFIG"):
+            return Path(env_path).expanduser()
+        if sys.platform == "win32":
+            base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+        else:
+            base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+        return base / "media_archiver" / CONFIG_FILE_NAME
+
+    @staticmethod
+    def config_file_exists() -> bool:
+        """Check if the configuration file exists."""
+        return Config.config_path().is_file()
+
+    @staticmethod
+    def _write_default() -> Path:
+        """Write the default configuration file to the config path."""
+        path = Config.config_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with Path.open(path, "w", encoding="utf-8") as f:
+            f.write(CONFIG_DEFAULT)
+        return path
+
+    @staticmethod
     @cache
     def root() -> Path:
         """Return the root directory of the application."""
@@ -76,15 +108,12 @@ class Config:
     @cache
     def data() -> ConfigData:
         """Return the configuration data loaded from the TOML file."""
-        root = Config.root()
-        path = Config.root() / CONFIG_FILE_NAME
+        path = Config.config_path()
 
         if not path.is_file():
-            msg = f"Configuration file '{CONFIG_FILE_NAME}' not found in {root}"
-            raise FileNotFoundError(msg)
-
-        with Path.open(path, "rb") as f:
-            toml_data = tomllib.load(f)
+            toml_data = tomllib.loads(CONFIG_DEFAULT)
+        else:
+            toml_data = tomllib.load(path.open("rb"))
 
         parser = argparse.ArgumentParser()
         parser.add_argument("input_dir", type=Path)
@@ -96,6 +125,8 @@ class Config:
         parser.add_argument("--workers", type=int, default=None)
         parser.add_argument("--accel", choices=[a["name"] for a in toml_data["hwaccel"]], default=toml_data.get("default_accel"))
         parser.add_argument("--trim-black", action="store_true", default=None)
+        parser.add_argument( "--version", action="version", version=f"%(prog)s {__version__} ({__commit__})",
+)
 
         args_data = {
             key: value

@@ -1,11 +1,15 @@
 # Config
 config.toml
 
+# Version
+_version.py
+
 # Test data
 test_data/
 
 # Application logs and output files
 *.log
+logs/
 resume.txt
 
 # Byte-compiled / optimized / DLL files
