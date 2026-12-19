@@ -4,6 +4,6 @@ ignore = ["D100", "FBT00", "S311", "PLR0913", "UP007", "SLF001", "CPY"]
 unfixable = ["F401"]
 
 [format]
-quote-style = "single"
+quote-style = "double"
 indent-style = "space"
 docstring-code-format = true

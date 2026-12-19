@@ -109,18 +109,73 @@ class Config:
         else:
             toml_data = tomllib.load(path.open("rb"))
 
-        parser = argparse.ArgumentParser()
-        parser.add_argument("input_dir", type=Path)
-        parser.add_argument("output_dir", type=Path)
-        parser.add_argument("--id-start", type=str, default=None)
-        parser.add_argument("--id-resume", action="store_true", default=None)
-        parser.add_argument("--id-format", choices=list(FileIdFormat), default=None)
-        parser.add_argument("--id-length", type=int, default=None)
-        parser.add_argument("--workers", type=int, default=None)
-        parser.add_argument("--accel", choices=[a["name"] for a in toml_data["hwaccel"]], default=toml_data.get("default_accel"))
-        parser.add_argument("--trim-black", action="store_true", default=None)
-        parser.add_argument( "--version", action="version", version=f"%(prog)s {__version__} ({__commit__})",
-)
+        parser = argparse.ArgumentParser(
+            prog="media_archiver",
+            description="Media Archiver: Re-encodes and formats video and images, "
+            "preserving directory structure and metadata.",
+            epilog="Further configuration settings are specified in "
+            f"{CONFIG_FILE_NAME}. The location of this file will be displayed "
+            "on startup and created if it does not exist. ",
+        )
+        parser.add_argument(
+            "input_dir",
+            type=Path,
+            help="Input directory containing media.",
+        )
+        parser.add_argument(
+            "output_dir",
+            type=Path,
+            help="Output directory for processed media."
+            "Will be created if it does not exist.",
+        )
+        parser.add_argument(
+            "--id-start",
+            type=str,
+            default=None,
+            help="Starting ID for file naming.",
+        )
+        parser.add_argument(
+            "--id-resume",
+            action="store_true",
+            default=None,
+            help="Resume ID from last processed file.",
+        )
+        parser.add_argument(
+            "--id-format",
+            choices=list(FileIdFormat),
+            default=None,
+            help="Format for file IDs.",
+        )
+        parser.add_argument(
+            "--id-length",
+            type=int,
+            default=None,
+            help="Padding length for file IDs.",
+        )
+        parser.add_argument(
+            "--workers",
+            type=int,
+            default=None,
+            help="Number of worker threads for processing.",
+        )
+        parser.add_argument(
+            "--accel",
+            choices=[a["name"] for a in toml_data["hwaccel"]],
+            default=toml_data.get("default_accel"),
+            help="Hardware acceleration option to use.",
+        )
+        parser.add_argument(
+            "--trim-black",
+            action="store_true",
+            default=None,
+            help="Trim black frames from the start and end of videos.",
+        )
+        parser.add_argument(
+            "--version",
+            action="version",
+            version=f"%(prog)s {__version__} ({__commit__})",
+            help="Show program version and exit.",
+        )
 
         args_data = {
             key: value
@@ -136,5 +191,3 @@ class Config:
         joined = base_data | args_data
 
         return ConfigData.model_validate(joined)
-
-
