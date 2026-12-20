@@ -41,6 +41,10 @@ class ConfigData(BaseModel):
     last_id_data_file: str
     default_accel: str
 
+    no_image: bool = Field(default=False)
+    no_video: bool = Field(default=False)
+    no_exiftool_metadata: bool = Field(default=False)
+
     required_binaries: list[str]
 
     log_dir: str
@@ -51,10 +55,10 @@ class ConfigData(BaseModel):
     input_dir: Path | None = None
     output_dir: Path | None = None
 
-    id_start: str = Field(default="0")
-    id_resume: bool = Field(default=False)
-    id_format: FileIdFormat = Field(default=FileIdFormat.DEC)
-    id_length: int = Field(default=8)
+    id_start: str | None = Field(default=None)
+    id_resume: bool | None = Field(default=None)
+    id_format: FileIdFormat | None = Field(default=None)
+    id_length: int | None = Field(default=None)
 
     workers: int = Field(default=2)
     trim_black: bool = Field(default=False)
@@ -169,6 +173,24 @@ class Config:
             action="store_true",
             default=None,
             help="Trim black frames from the start and end of videos.",
+        )
+        parser.add_argument(
+            "--no-image",
+            action="store_true",
+            default=None,
+            help="Skip image processing.",
+        )
+        parser.add_argument(
+            "--no-video",
+            action="store_true",
+            default=None,
+            help="Skip video processing.",
+        )
+        parser.add_argument(
+            "--no-exiftool-metadata",
+            action="store_true",
+            default=None,
+            help="Skip metadata processing via exiftool.",
         )
         parser.add_argument(
             "--version",

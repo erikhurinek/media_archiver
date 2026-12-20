@@ -16,6 +16,11 @@ from src.media_archiver.probe import (
 def process_video(src: Path, dst: Path, stats: Stats, trim_black: bool,
                   hwaccel: HWAccel) -> None:
     """Process a video file."""
+    if Config.data().no_video:
+        Logger.error("[skip] %s: video processing is disabled", src)
+        stats.increment(MediaType.VIDEO, OutcomeType.ERROR)
+        return
+
     v_codec, a_codec, ok = probe_audio_video_codecs(src)
     if not ok:
         Logger.error("[probe] %s: failed to probe codecs", src)
@@ -52,6 +57,11 @@ def process_video(src: Path, dst: Path, stats: Stats, trim_black: bool,
 
 def process_image(src: Path, dst: Path, stats: Stats) -> None:
     """Process an image file."""
+    if Config.data().no_image:
+        Logger.error("[skip] %s: image processing is disabled", src)
+        stats.increment(MediaType.IMAGE, OutcomeType.ERROR)
+        return
+
     fmt = probe_image_format(src)
     if fmt is None:
         Logger.error("[image] %s: unknown format", src)
@@ -71,8 +81,13 @@ def process_image(src: Path, dst: Path, stats: Stats) -> None:
     else:
         ok = encode_image(src, dst, fmt)
         if ok:
-            if fmt != "jpeg" and not copy_metadata(src, dst):
-                Logger.error("[metadata] %s -> %s: failed to copy metadata", src, dst)
+            if fmt != "jpeg":
+                if Config.data().no_exiftool_metadata:
+                    Logger.error("[metadata] %s -> %s: metadata copying is disabled", src, dst)
+                elif not copy_metadata(src, dst):
+                    Logger.error("[metadata] %s -> %s: failed to copy metadata", src, dst)
+                else:
+                    Logger.log("[metadata] %s -> %s: metadata copied", src, dst)
             Logger.log("%s -> %s [COMPRESSED] [IMAGE]", src, dst)
             stats.increment(MediaType.IMAGE, OutcomeType.COMPRESS)
         else:

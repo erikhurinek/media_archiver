@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from queue import Queue
 from shutil import which
+from typing import cast
 
 from src.media_archiver.config import Config, ConfigData
 from src.media_archiver.counters import MediaType, OutcomeType, Stats
@@ -62,17 +63,13 @@ def resolve_file_id_counter() -> FileIdCounter | None:
     if data.id_start is not None:
         start = (fmt or FILE_ID_FORMAT_DEFAULT).to_int(data.id_start)
 
-    # Set the format and padding length to their arguments if specified
-    fmt = data.id_format or FileIdFormat.default()
-    padding_length = data.id_length or PADDING_LENGTH_DEFAULT
-
     # Handle resume functionality
     resume_file = Path(data.log_dir) / data.last_id_data_file
     if data.id_resume and resume_file.exists():
         if resume_file.exists():
             with resume_file.open("r") as f:
                 data = json.load(f)
-            last_id = FileId.model_validate(data)
+            last_id = cast("FileId",FileId.model_validate(data))
 
             start = start or last_id.raw_value + 1
             fmt = fmt or last_id.fmt
@@ -86,6 +83,8 @@ def resolve_file_id_counter() -> FileIdCounter | None:
         raise RuntimeError(msg)
 
     if start is not None:
+        fmt = data.id_format or FileIdFormat.default()
+        padding_length = data.id_length or PADDING_LENGTH_DEFAULT
         return FileIdCounter(start=start, fmt=fmt, padding_length=padding_length)
 
     return None
@@ -109,12 +108,11 @@ def write_file_id_counter(file_id_counter: FileIdCounter) -> None:
 
 def main() -> None:  # noqa: C901, ignore too complex
     """Main entry."""  # noqa: D401
-    check_required_binaries()
 
     multiprocessing.freeze_support()
 
-    # Resolve arguments and config
     data = resolve_config()
+    check_required_binaries()
 
     input_dir = data.input_dir
     output_dir = data.output_dir
