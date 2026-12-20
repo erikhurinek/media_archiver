@@ -1,8 +1,19 @@
 import subprocess
 from pathlib import Path
 
-from src.media_archiver.config import Config, HWAccel
+from src.media_archiver.config import HWAccel
 from src.media_archiver.logger import Logger
+
+
+def encoder_available(encoder: str) -> bool:
+    """Return whether the local ffmpeg build lists the given encoder."""
+    result = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-encoders"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return encoder in result.stdout
 
 
 def encode_video(src: Path, dst: Path, copy_video: bool, copy_audio: bool,  # noqa: PLR0917

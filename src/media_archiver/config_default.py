@@ -23,6 +23,18 @@ decode_flags = ["-hwaccel", "qsv"]
 encoder = "hevc_qsv"
 quality_flags = ["-global_quality", "28", "-preset", "medium"]
 
+[[hwaccel]]
+name = "vaapi"
+decode_flags = ["-hwaccel", "vaapi", "-hwaccel_device", "/dev/dri/renderD128", "-hwaccel_output_format", "vaapi"]
+encoder = "hevc_vaapi"
+quality_flags = ["-rc_mode", "CQP", "-qp", "28"]
+
+[[hwaccel]]
+name = "videotoolbox"
+decode_flags = ["-hwaccel", "videotoolbox"]
+encoder = "hevc_videotoolbox"
+quality_flags = ["-q:v", "50", "-tag:v", "hvc1"]
+
 [general]
 video_extensions = ["mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "mpg", "mpeg", "ts", "m2ts"]
 image_extensions = ["jpg", "jpeg", "png", "gif", "bmp", "tiff", "tif", "webp", "heic", "heif", "avif", "jxl"]

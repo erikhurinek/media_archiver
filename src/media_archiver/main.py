@@ -8,6 +8,7 @@ from typing import cast
 
 from src.media_archiver.config import Config, ConfigData
 from src.media_archiver.counters import MediaType, OutcomeType, Stats
+from src.media_archiver.encode import encoder_available
 from src.media_archiver.file_utils import (
     FILE_ID_FORMAT_DEFAULT,
     PADDING_LENGTH_DEFAULT,
@@ -142,6 +143,10 @@ def main() -> None:  # noqa: C901, ignore too complex
         hw = next((a for a in data.hwaccel if a.name == data.accel), None)
     if hw is None:
         msg = f"Hardware acceleration '{data.accel}' not found in configuration."
+        raise RuntimeError(msg)
+
+    if not encoder_available(hw.encoder):
+        msg = f"Encoder '{hw.encoder}' is not available in the ffmpeg build, {which('ffmpeg')}"
         raise RuntimeError(msg)
 
     def run_task(src: Path) -> None:
