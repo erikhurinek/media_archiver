@@ -20,7 +20,7 @@ media_archiver/
 │   ├── not_media.txt              # Non-media file to be ignored
 │   ├── originally_h264_video.mkv  # An MP4 file encoded with H264
 │   └── originally_av1_video.mp4   # An MP4 file encoded with AV1
-└── archive.py                     # This script
+└── archive                        # Application binary (or main.py)
 ```
 With the following command inside a [virtual environment](https://docs.python.org/3/library/venv.html),
 ```bash
@@ -36,14 +36,17 @@ media_archiver/
 │   ├── image2.avif                # AVIF not modified
 │   ├── originally_h264_video.mkv  # H264 re-encoded and remuxed to MKV
 │   └── originally_av1_video.mkv   # AV1 not re-encoded, but remuxed to MKV
-├── archive.py                     # This script
-├── compress.log                   # Verbose log
-├── success.log                    # Log of successfully archived files
-└── error.log                      # Log of unsuccessful files
+├── logs/                          # Logs dir
+│   ├── debug.log                  # Verbose outputs
+│   ├── error.log                  # Failed/skipped files
+│   └── success.log                # Successfully archived files
+├── main.py                        # Application binary (or main.py)
+└── config.toml                    # Configuration file, created if not found
 ```
+A configuration file, `config.toml` will be created in the same project directory or the same directory as the executable.
 
 ## Releases
-Windows and Linux executables should be available under [releases](./releases).
+Windows, Linux, and MacOS executables should be available under [releases](./releases).
 Only Linux has been tested.
 
 ## Detailed Documentation
@@ -54,28 +57,32 @@ usage: archive.py [-h] [--idname] [--idstart IDSTART] [--idformat {dec,hex}] [--
 Archive videos (H265/AV1+Opus/MKV) and images (JPEG-XL).
 
 positional arguments:
-  input_dir             Source directory root
-  output_dir            Destination directory root, auto-created
+  input_dir                        Source directory root
+  output_dir                       Destination directory root, auto-created
 
 options:
-  -h, --help            show this help message and exit
-  --idname              Replace filenames with sequential IDs
-  --idstart IDSTART     Starting ID (format per --idformat); implies --idname
-  --idformat {dec,hex}  Format of --idstart and generated IDs (default: dec)
-  --workers WORKERS     Parallel worker threads (default 2; CPU-bound)
-  --accel {none,nvidia,amd,intel}
-                        Hardware video encoder/decoder to use (default: none)
-  --trimblack           Trim black frames from start/end of videos (default: off)
-  --idout               Output the final ID to a file 'resume.txt'. Requires --idname
-  --idresume            Resume ID from the value in 'resume.txt' in the current directory. Implies --idname
+  -h, --help                       Show this help message and exit
+  --id-start ID_START              Starting ID for file naming.
+  --id-resume                      Resume ID from last processed file, using `last.json` in `logs/`.
+  --id-format {dec,hex}            Format for file IDs.
+  --id-length ID_LENGTH            Padding length for file IDs.
+  --workers WORKERS                Number of worker threads for processing.
+  --accel {none,nvidia,amd,intel}  Hardware acceleration option to use.
+  --trim-black                     Trim black frames from the start and end of videos.
+  --no-image                       Skip image processing.
+  --no-video                       Skip video processing.
+  --no-exiftool-metadata           Skip metadata processing via exiftool.
+  -v, --version                    Show program version and exit.
 ```
 
+### Configuration
+A `config.toml` file will be created in the project root directory or the executable directory if an existing configuration is not found.
+
 ### Passthrough Codecs
-For video files, a video stream with the H265 or AV1 codec will be copied.
-The execption to this is if the `--trim-black` flag is provided and black frames are detected.
+For video files, a video stream with the H265 or AV1 codec will be copied, unless the `--trim-black` flag is provided and black frames are detected.
 Otherwise, it will be re-encoded to H265.
 Similarly, all audio streams besides OPUS will be re-encoded.  
-The video file will always be remuxed to Matroska.
+Vide files will always be remuxed to Matroska.
 
 All images besides JPEG-XL and AVIF will be re-formatted to JPEG-XL and their extension changed.
 JPEG-XL images will be copied.
@@ -86,7 +93,7 @@ When archiving files, their path relative to `input_dir` is preserved and recrea
 The `output_dir` will be created if it does not exist.
 
 ### File Renaming
-Note that for all files except AVIF, the original extension will be replaced with `mkv` or `jxl`.  
+Note that for all media files except AVIF, the original extension will be replaced with `mkv` or `jxl`.  
 The `--idname` flag can be used to replace the original filename with a zero-indexed counter.
 The format of the counter can switched from decimal to hexadecimal using `--idformat`.  
 The `--idstart` flag will imply `--idname`, but begin from a specified value.
@@ -109,57 +116,12 @@ If an AV1 video is detected to have black frames, it will be re-encoded to H265,
 
 ### Non-media Files
 Any files that are not videos or images will be ignored and logged in `error.log`.
-The application will attempt to re-encode files with the following extensions:
-
-<center>
-<table align="center">
-<tr>
-<th colspan="12">Images</th>
-</tr>
-<tr>
-<td>.jpg</td>
-<td>.jpeg</td>
-<td>.png</td>
-<td>.gif</td>
-<td>.bmp</td>
-<td>.tiff</td>
-<td>.tif</td>
-<td>.webp</td>
-<td>.heic</td>
-<td>.heif</td>
-<td>.avif</td>
-<td>.jxl</td>
-</tr>
-</table>
-</center>
-
-<center>
-<table>
-<tr>
-<th colspan="12">Videos</th>
-</tr>
-<tr>
-<td>.mp4</td>
-<td>.mkv</td>
-<td>.avi</td>
-<td>.mov</td>
-<td>.wmv</td>
-<td>.flv</td>
-<td>.webm</td>
-<td>.m4v</td>
-<td>.mpg</td>
-<td>.mpeg</td>
-<td>.ts</td>
-<td>.m2ts</td>
-</tr>
-</table>
-</center>
-
+The extensions that are considered files are set in `config.toml`.
 
 ### Logs
-The script will also produce three log files in the current working directory. 
+The script will also produce three log files in the `logs/` directory in the project root or executable directory.
 These will be appended to on subsequent re-runs of the script.
  1. `compress.log` stores a verbose log of any errors and external tool outputs.
  2. `success.log` tracks which files were compressed or copied.
- 3. `error.log` tracks which files were not compress or copied.
+ 3. `error.log` tracks which files were not compressed or copied.
 
