@@ -22,7 +22,7 @@ class FileIdFormat(StrEnum):
         if self == FileIdFormat.DEC:
             return str(value)
         if self == FileIdFormat.HEX:
-            return f"{value:x}".upper()
+            return f"{value:x}".lower()
         msg = f"Unknown FileIdFormat: {self}"
         raise ValueError(msg)
 
@@ -73,6 +73,13 @@ class FileIdCounter:
         """Return a copy of the current value of the counter."""
         with self._lock:
             return FileId(raw_value=self._current, fmt=self.fmt,
+                          padding_length=self.padding_length)
+
+    def peek(self) -> FileId:
+        """Return a copy of the next value of the counter without incrementing it."""
+        with self._lock:
+            next_value = self._current + 1
+            return FileId(raw_value=next_value, fmt=self.fmt,
                           padding_length=self.padding_length)
 
     def next(self) -> FileId:

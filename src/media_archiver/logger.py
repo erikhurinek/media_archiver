@@ -62,28 +62,31 @@ class Logger:
         return cls._loggers[name]
 
     @classmethod
+    def _log_to(cls, name: str, msg: str, *args: object, stdout: bool = False) -> None:
+        """Log a message to the specified logger."""
+        cls._get_logger(name).info(msg, *args)
+        if stdout:
+            cls._get_logger("stdout").info(msg, *args)
+
+    @classmethod
     def stdout(cls, msg: str, *args: object) -> None:
-        """Log a message to the success log."""
+        """Print a message to stdout."""
         cls._get_logger("stdout").info(msg, *args)
-        cls._get_logger(Config.data().log_debug).info(msg, *args)
 
     @classmethod
-    def log(cls, msg: str, *args: object) -> None:
+    def log(cls, msg: str, *args: object, stdout: bool = False) -> None:
         """Log a success message."""
-        cls._get_logger(Config.data().log_success).info(msg, *args)
-        cls._get_logger(Config.data().log_debug).info(msg, *args)
+        cls._log_to(Config.data().log_success, msg, *args, stdout=stdout)
 
     @classmethod
-    def error(cls, msg: str, *args: object) -> None:
+    def error(cls, msg: str, *args: object, stdout: bool = False) -> None:
         """Log an error message."""
-        cls._get_logger(Config.data().log_error).warning(msg, *args)
-        cls._get_logger(Config.data().log_debug).warning(msg, *args)
+        cls._log_to(Config.data().log_error, msg, *args, stdout=stdout)
 
     @classmethod
-    def debug(cls, msg: str, *args: object) -> None:
+    def debug(cls, msg: str, *args: object, stdout: bool = False) -> None:
         """Log a debug message."""
-        cls._get_logger(Config.data().log_debug).debug(msg, *args)
-        cls._get_logger(Config.data().log_success).debug(msg, *args)
+        cls._log_to(Config.data().log_debug, msg, *args, stdout=stdout)
 
     @classmethod
     def close(cls) -> None:

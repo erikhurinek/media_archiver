@@ -32,6 +32,7 @@ def check_required_binaries() -> None:
         msg = f"Missing required binaries: {', '.join(missing)}"
         raise RuntimeError(msg)
 
+
 def resolve_config() -> ConfigData:
     """Return the configuration data.
 
@@ -43,8 +44,7 @@ def resolve_config() -> ConfigData:
     if not Config.config_path().exists():
         path = Config._write_default()
         msg = f"Configuration file not found. Default written to {path}"
-        Logger.error(msg)
-        Logger.stdout(msg)
+        Logger.error(msg, stdout=True)
 
     path = Config.config_path()
     Logger.stdout("Using configuration file at %s", path)
@@ -56,37 +56,56 @@ def resolve_file_id_counter() -> FileIdCounter | None:
     """Resolve the FileIdCounter based on configuration and resume data."""
     data = Config.data()
 
+    # We allow resume data to be overridden by arguments and configuration file.
+    # Therefore, we declare these variables here and resolve them in order of
+    # precedence.
     start: int | None = None
     fmt: FileIdFormat | None = None
     padding_length: int | None = None
 
-    # Parse the string representation of data.id_start if necessary
-    if data.id_start is not None:
-        start = (fmt or FILE_ID_FORMAT_DEFAULT).to_int(data.id_start)
-
-    # Handle resume functionality
-    resume_file = Path(data.log_dir) / data.last_id_data_file
-    if data.id_resume and resume_file.exists():
+    # Check for resume data
+    if data.id_resume:
+        resume_file = Path(data.log_dir) / data.last_id_data_file
         if resume_file.exists():
-            with resume_file.open("r") as f:
-                data = json.load(f)
-            last_id = cast("FileId",FileId.model_validate(data))
+            last_id_data = json.load(resume_file.open("r"))
+            last_id = FileId.model_validate(last_id_data)
+            start = cast("int", last_id.raw_value) + 1
+            fmt = cast("FileIdFormat", last_id.fmt)
+            padding_length = cast("int", last_id.padding_length)
+        else:
+            msg = f"Resume file not found: {resume_file}"
+            raise RuntimeError(msg)
 
-            start = start or last_id.raw_value + 1
-            fmt = fmt or last_id.fmt
-            padding_length = padding_length or last_id.padding_length
-    elif data.id_resume:
-        msg = f"Resume requested but no last ID data file found at {resume_file}"
-        raise RuntimeError(msg)
+    # Save what has been specified
+    fmt_specified = data.id_format is not None
+    padding_length_specified = data.id_length is not None
 
-    if start is None and fmt is not None and padding_length is not None:
-        msg = "Format and padding length specified but no start value provided."
-        raise RuntimeError(msg)
+    # Resolve format and padding length
+    fmt = fmt or data.id_format or FILE_ID_FORMAT_DEFAULT
+    padding_length = padding_length or data.id_length or PADDING_LENGTH_DEFAULT
 
+    # Resolve start id if it's been specifed in the configuration file.
+    if data.id_start is not None:
+        start = fmt.to_int(data.id_start)
+
+    # If we have a start id, we can create the FileIdCounter.
     if start is not None:
-        fmt = data.id_format or FileIdFormat.default()
-        padding_length = data.id_length or PADDING_LENGTH_DEFAULT
         return FileIdCounter(start=start, fmt=fmt, padding_length=padding_length)
+
+    # If start is still None, we assume that the user didn't want to use the
+    # FileIdCounter.
+    # Warn the user if format or padding length was specified, as this is likely a
+    # mistake.
+    if fmt_specified:
+        Logger.stdout(
+            "[Warning] File ID format specified but starting ID could not "
+            "be resolved. File ID counter will not be used.",
+        )
+    if padding_length_specified:
+        Logger.stdout(
+            "[Warning] File ID padding length specified but starting ID could "
+            "not be resolved. File ID counter will not be used.",
+        )
 
     return None
 
@@ -109,7 +128,6 @@ def write_file_id_counter(file_id_counter: FileIdCounter) -> None:
 
 def main() -> None:  # noqa: C901, ignore too complex
     """Main entry."""  # noqa: D401
-
     multiprocessing.freeze_support()
 
     data = resolve_config()
@@ -129,10 +147,27 @@ def main() -> None:  # noqa: C901, ignore too complex
     output_dir.mkdir(parents=True, exist_ok=True)
 
     file_id_counter = resolve_file_id_counter()
+    if file_id_counter is None:
+        Logger.log(
+            "[File ID] File ID counter is not used, file basenames used instead.",
+            stdout=True,
+        )
+    else:
+        Logger.log(
+            "[File ID] Starting ID: %s, Format: %s, Padding Length: %d",
+            file_id_counter.peek().display(),
+            file_id_counter.fmt.name,
+            file_id_counter.padding_length,
+            stdout=True,
+        )
+
     stats = Stats()
     files = collect_files(input_dir)
-    progress = ProgressBarCollection(total_files=len(files), overall_desc="Overall",
-                                     worker_desc="idle")
+    progress = ProgressBarCollection(
+        total_files=len(files),
+        overall_desc="Overall",
+        worker_desc="idle",
+    )
     progress_bar_queue: Queue[int] = Queue()
     for i in range(data.workers):
         progress_bar_queue.put(i)
@@ -153,8 +188,15 @@ def main() -> None:  # noqa: C901, ignore too complex
         slot = progress_bar_queue.get()
         try:
             progress.set_desc(slot, src.name)
-            process_file(src, input_dir, output_dir, file_id_counter,
-                         hw, Config.data().trim_black, stats)
+            process_file(
+                src,
+                input_dir,
+                output_dir,
+                file_id_counter,
+                hw,
+                Config.data().trim_black,
+                stats,
+            )
         finally:
             progress.set_desc(slot, "idle")
             progress_bar_queue.put(slot)
@@ -172,8 +214,7 @@ def main() -> None:  # noqa: C901, ignore too complex
 
     if file_id_counter is not None:
         write_file_id_counter(file_id_counter)
-        Logger.log("Final ID: %s", file_id_counter.current().display())
+        Logger.log("Final ID: %s", file_id_counter.current().display(), stdout=True)
 
     for line in stats.summarise():
         Logger.stdout(line)
-

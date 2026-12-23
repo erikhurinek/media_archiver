@@ -10,6 +10,9 @@ from pydantic import BaseModel, Field
 from media_archiver.config_default import CONFIG_DEFAULT
 from media_archiver.file_utils import FileIdFormat
 
+# GitHub workflow will add a _version.py file with the current commit hash and version
+# number. This will be bundled with the executable in PyInstaller.
+# It is not present when compiling from source.
 try:
     from media_archiver._version import __commit__, __version__
 except ImportError:
@@ -193,6 +196,7 @@ class Config:
             help="Skip metadata processing via exiftool.",
         )
         parser.add_argument(
+            "-v",
             "--version",
             action="version",
             version=f"%(prog)s {__version__} ({__commit__})",

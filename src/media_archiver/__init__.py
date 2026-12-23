@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from media-archiver!")
+"""Media Archiver."""
